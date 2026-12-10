@@ -7,7 +7,7 @@ const source = fs.readFileSync(path.join(__dirname, '../AiInteraction/interview.
 
 function createApp(session, responses, persistent = {}, student = { name: 'Test', techStack: 'Java', skillLevel: 'beginner', email: 'test@example.com' }, speechOptions = {}) {
   const elements = {};
-  for (const id of ['question', 'question-label', 'result', 'status', 'nextQuestionBtn', 'answerButton', 'feedBack', 'overallFeedback', 'overallFeedbackPanel', 'overallFeedbackResult', 'voiceSelect', 'previewVoice', 'voiceHint', 'studentName', 'studentTech', 'studentLevel']) {
+  for (const id of ['question', 'question-label', 'result', 'status', 'nextQuestionBtn', 'answerButton', 'feedBack', 'overallFeedback', 'overallFeedbackPanel', 'overallFeedbackResult', 'voiceSelect', 'previewVoice', 'voiceHint', 'languageSelect', 'studentName', 'studentTech', 'studentLevel']) {
     elements[id] = { textContent: '', value: '', disabled: false, children: [], handlers: {}, addEventListener(event, handler) { this.handlers[event] = handler; }, replaceChildren() { this.children = []; }, appendChild(option) { this.children.push(option); } };
   }
   const requests = [];
@@ -31,7 +31,7 @@ function createApp(session, responses, persistent = {}, student = { name: 'Test'
   };
   vm.runInNewContext(source, context);
   return {
-    elements, requests,
+    elements, requests, getRecognizer: () => recognizer,
     next: () => elements.nextQuestionBtn.handlers.click(),
     overall: () => elements.overallFeedback.handlers.click(),
     startAnswer: () => elements.answerButton.handlers.click(),
@@ -219,4 +219,46 @@ test('restores the selected voice when voices load asynchronously', () => {
   onChange();
   assert.equal(app.elements.voiceSelect.disabled, false);
   assert.equal(app.elements.voiceSelect.value, 'preferred');
+});
+
+test('spoken Hindi request explains the current question and is not saved as an answer', async () => {
+  const session = {}, played = [];
+  const voices = [{ name: 'English', voiceURI: 'en', lang: 'en-IN' }, { name: 'Hindi', voiceURI: 'hi', lang: 'hi-IN' }];
+  const speech = { getVoices: () => voices, cancel() {}, speak: utterance => played.push(utterance), addEventListener() {} };
+  function Utterance(text) { this.text = text; }
+  const app = createApp(session, ['What is Java?', 'यह सवाल जावा के बारे में है।', 'एक नया सवाल?','NEW'], {}, undefined, { speechSynthesis: speech, SpeechSynthesisUtterance: Utterance });
+  await app.next();
+  app.record('Java is a programming language.');
+  app.record('Please explain me in Hindi');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.elements.languageSelect.value, 'hi');
+  assert.equal(app.elements.question.textContent, 'यह सवाल जावा के बारे में है।');
+  assert.equal(played.at(-1).voice.voiceURI, 'hi');
+  assert.equal(JSON.parse(session.interviewAnswerHistory).answers[0].answer, 'Java is a programming language.');
+  assert.match(app.requests[1].body.prompt, /without answering it/);
+  await app.next();
+  assert.match(app.requests[2].body.prompt, /Devanagari/);
+  app.startAnswer();
+  assert.equal(app.getRecognizer().lang, 'hi-IN');
+  app.stopAnswer();
+});
+
+test('supports Hindi selection when no Hindi voice is installed', async () => {
+  const speech = { getVoices: () => [{ name: 'English', voiceURI: 'en', lang: 'en-US' }], cancel() {}, speak() {}, addEventListener() {} };
+  function Utterance(text) { this.text = text; }
+  const app = createApp({}, [], {}, undefined, { speechSynthesis: speech, SpeechSynthesisUtterance: Utterance });
+  app.elements.languageSelect.value = 'hi';
+  app.elements.languageSelect.handlers.change();
+  assert.match(app.elements.voiceHint.textContent, /No Hindi voice/);
+  assert.equal(app.elements.voiceSelect.disabled, true);
+  assert.match(app.elements.status.textContent, /Hindi selected/);
+});
+
+test('an answer mentioning Hindi without a language request remains an answer', async () => {
+  const session = {};
+  const app = createApp(session, ['What language do you speak?']);
+  await app.next();
+  app.record('I speak Hindi and English.');
+  assert.equal(app.requests.length, 1);
+  assert.equal(JSON.parse(session.interviewAnswerHistory).answers[0].answer, 'I speak Hindi and English.');
 });

@@ -1,0 +1,7 @@
+# Local secrets and build output
+.env
+.env.*
+!.env.example
+.gemini-key
+**/target/
+.DS_Store

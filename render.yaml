@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: interview-prime
+    runtime: docker
+    plan: free
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_RENDER_PROXY
+        value: "true"

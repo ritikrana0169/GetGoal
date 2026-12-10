@@ -1,0 +1,7 @@
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/.gemini-key
+**/target
+**/__pycache__

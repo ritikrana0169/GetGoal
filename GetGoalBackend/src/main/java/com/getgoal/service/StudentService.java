@@ -1,41 +1,56 @@
 package com.getgoal.service;
 
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
+import java.util.Locale;
 import org.springframework.stereotype.Service;
-
 import com.getgoal.model.Student;
 import com.getgoal.repository.StudentRepo;
 import com.getgoal.temp.LoginCredentials;
 
 @Service
 public class StudentService {
+    private final StudentRepo studentRepo;
 
-	@Autowired
-	private StudentRepo studentRepo;
-	
-	public String saveStudent(Student student) {
-		Student st=studentRepo.save(student);
-		if(st==null) {
-			return "err";
-		}
-		return "Student "+student.getName()+" Registered Succesfully";
-				
-	}
+    public StudentService(StudentRepo studentRepo) {
+        this.studentRepo = studentRepo;
+    }
 
-	public Student loginStudent(LoginCredentials lc) {
-		Student st=studentRepo.findByEmail(lc.getEmail());
-		
-		if (st != null && st.getPassword().toLowerCase().equals(lc.getPassword().toLowerCase())) {
+    public void saveStudent(Student student) {
+        if (student == null || blank(student.getName()) || student.getAge() == null || student.getAge() < 1
+                || blank(student.getMobile()) || blank(student.getEmail()) || blank(student.getTech())
+                || blank(student.getLevel()) || student.getPassword() == null || student.getPassword().length() < 8) {
+            throw new IllegalArgumentException("Complete all fields and use a password of at least 8 characters.");
+        }
+        String email = student.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw new IllegalArgumentException("Enter a valid email address.");
+        }
+        if (studentRepo.findByEmailIgnoreCase(email) != null) {
+            throw new DuplicateEmailException();
+        }
+        // Never allow a signup request to overwrite an existing document by supplying an ID.
+        student.setId(null);
+        student.setName(student.getName().trim());
+        student.setEmail(email);
+        student.setPassword(PasswordHasher.hash(student.getPassword()));
+        studentRepo.save(student);
+    }
 
-			System.out.println(st.getEmail());
-				return st;
-			
-		}
-		
-				
-		
-		return null;
-	}
+    public Student loginStudent(LoginCredentials credentials) {
+        if (credentials == null || blank(credentials.getEmail()) || credentials.getPassword() == null) return null;
+        Student student = studentRepo.findByEmailIgnoreCase(credentials.getEmail().trim());
+        if (student == null || !PasswordHasher.matches(credentials.getPassword(), student.getPassword())) return null;
+        if (!PasswordHasher.isHashed(student.getPassword())) {
+            student.setPassword(PasswordHasher.hash(credentials.getPassword()));
+            studentRepo.save(student);
+        }
+        return student;
+    }
+
+    public static class DuplicateEmailException extends RuntimeException {
+        public DuplicateEmailException() { super("An account with this email already exists."); }
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
 }

@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local Gemini secret
+.gemini-key
+
+# Local environment variables
+.env

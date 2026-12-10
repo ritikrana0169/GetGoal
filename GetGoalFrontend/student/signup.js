@@ -1,46 +1,36 @@
-document.getElementById('signupForm').addEventListener('submit', function(event) {
-    event.preventDefault();
-
-    var name = document.getElementById('name').value;
-    var age = document.getElementById('age').value;
-    var mobile = document.getElementById('mobile').value;
-    var email = document.getElementById('email').value;
-    var techstack = document.getElementById('techstack').value;
-    var skillLevel = document.getElementById('skillLevel').value;
-    var password=document.getElementById('password').value;
-
-
-    let data={
-        name:name,
-        age:age,
-        mobile:mobile,
-        email:email,
-        tech:techstack,
-        level:skillLevel,
-        password:password,
-        status:true
+const form = document.getElementById('signupForm');
+const errorMessage = document.getElementById('error-message');
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = form.querySelector('button');
+  errorMessage.textContent = '';
+  const data = {
+    name: document.getElementById('name').value.trim(),
+    age: Number(document.getElementById('age').value),
+    mobile: document.getElementById('mobile').value.trim(),
+    email: document.getElementById('email').value.trim(),
+    tech: document.getElementById('techstack').value.trim(),
+    level: document.getElementById('skillLevel').value,
+    password: document.getElementById('password').value,
+    status: true
+  };
+  if (!data.name || !data.mobile || !data.tech) {
+    errorMessage.textContent = 'Please complete all fields.';
+    return;
+  }
+  button.disabled = true;
+  button.textContent = 'Creating account…';
+  try {
+    const response = await apiPost('/add', data);
+    if (!response.ok) {
+      if (response.status === 409) errorMessage.textContent = 'An account with this email already exists. Please log in.';
+      else if (response.status === 429) errorMessage.textContent = 'Too many attempts. Please try again later.';
+      else if (response.status === 400) errorMessage.textContent = 'Check your details and use a password of at least 8 characters.';
+      else errorMessage.textContent = 'Could not create your account. Please try again.';
+      return;
     }
-    
-
-const apiUrl = 'http://localhost:8080/add';
-
-
-fetch(apiUrl, {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify(data),
-})
-  .then(response => {
-    if (response.ok) {
-      console.log("All Ok")
-      alert("User Registered");
-      window.location.href="./loginForm.html"
-    }
-    return response.json();
-  })
-  .catch(error => {
-    console.error('Error:', error.message || error);
-  });
+    window.location.href = './loginForm.html?registered=1';
+  } catch (error) {
+    errorMessage.textContent = 'Could not connect. Please check that the server is running.';
+  } finally { button.disabled = false; button.textContent = 'Create account →'; }
 });

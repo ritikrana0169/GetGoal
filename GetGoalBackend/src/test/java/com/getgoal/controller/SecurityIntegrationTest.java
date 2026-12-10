@@ -6,6 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.getgoal.model.Student;
 import com.getgoal.service.StudentService;
@@ -39,13 +40,16 @@ class SecurityIntegrationTest {
     }
 
     @Test void loginCreatesAuthenticatedSession() throws Exception {
-        Student student = new Student(null, "Test", 25, "0000000000", "test@example.invalid", "hash", "Java", "beginner", true);
+        Student student = new Student(null, "Test", 25, "0000000000", "test@example.invalid", "hash", "Java", "beginner", true, null, null);
         when(students.loginStudent(any())).thenReturn(student);
         MockHttpSession anonymous = new MockHttpSession();
         MvcResult login = mvc.perform(post("/login").session(anonymous).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"test@example.invalid\",\"password\":\"test-password\"}"))
-                .andExpect(status().isOk()).andReturn();
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.skills[0]").value("Java"))
+                .andExpect(jsonPath("$.level").value("beginner"))
+                .andReturn();
         MockHttpSession loggedIn = (MockHttpSession) login.getRequest().getSession(false);
         org.junit.jupiter.api.Assertions.assertNotNull(loggedIn);
         org.junit.jupiter.api.Assertions.assertNotEquals(anonymous.getId(), loggedIn.getId());

@@ -7,7 +7,7 @@ const source = fs.readFileSync(path.join(__dirname, '../AiInteraction/interview.
 
 function createApp(session, responses, persistent = {}, student = { name: 'Test', techStack: 'Java', skillLevel: 'beginner', email: 'test@example.com' }, speechOptions = {}) {
   const elements = {};
-  for (const id of ['question', 'question-label', 'result', 'status', 'nextQuestionBtn', 'answerButton', 'feedBack', 'overallFeedback', 'overallFeedbackPanel', 'overallFeedbackResult', 'voiceSelect', 'previewVoice', 'voiceHint', 'languageSelect', 'studentName', 'studentTech', 'studentLevel']) {
+  for (const id of ['question', 'question-label', 'result', 'status', 'nextQuestionBtn', 'answerButton', 'feedBack', 'overallFeedback', 'overallFeedbackPanel', 'overallFeedbackResult', 'voiceSelect', 'previewVoice', 'voiceHint', 'languageSelect', 'interviewLevel', 'studentName', 'studentRole', 'studentSkills']) {
     elements[id] = { textContent: '', value: '', disabled: false, children: [], handlers: {}, addEventListener(event, handler) { this.handlers[event] = handler; }, replaceChildren() { this.children = []; }, appendChild(option) { this.children.push(option); } };
   }
   const requests = [];
@@ -261,4 +261,37 @@ test('an answer mentioning Hindi without a language request remains an answer', 
   app.record('I speak Hindi and English.');
   assert.equal(app.requests.length, 1);
   assert.equal(JSON.parse(session.interviewAnswerHistory).answers[0].answer, 'I speak Hindi and English.');
+});
+
+test('uses role, multiple skills and the selected level in the next question', async () => {
+  const session = {}, persistent = {};
+  const student = { name: 'Test', role: 'HR Manager', skills: ['Recruitment', 'Conflict resolution'], skillLevel: 'beginner', email: 'hr@example.com' };
+  const app = createApp(session, ['First question?', 'Second question?', 'NEW'], persistent, student);
+  assert.equal(app.elements.interviewLevel.value, 'beginner');
+  await app.next();
+  app.elements.interviewLevel.value = 'advanced';
+  app.elements.interviewLevel.handlers.change();
+  await app.next();
+  assert.match(app.requests[1].body.prompt, /HR Manager/);
+  assert.match(app.requests[1].body.prompt, /Recruitment/);
+  assert.match(app.requests[1].body.prompt, /Conflict resolution/);
+  assert.match(app.requests[1].body.prompt, /"level":"advanced"/);
+  assert.equal(student.skillLevel, 'beginner');
+  const refresh = createApp(session, [], persistent, student);
+  assert.equal(refresh.elements.interviewLevel.value, 'advanced');
+  const newInterview = createApp({}, [], persistent, student);
+  assert.equal(newInterview.elements.interviewLevel.value, 'beginner');
+});
+
+test('new interviews start in English even when old local storage says Hindi', () => {
+  const app = createApp({}, [], { interviewLanguage: 'hi' });
+  assert.equal(app.elements.languageSelect.value, 'en');
+});
+
+test('legacy tech stack becomes skills without inventing a role', async () => {
+  const app = createApp({}, ['Question?'], {}, { name: 'Test', techStack: 'Java, Spring Boot', skillLevel: 'beginner' });
+  await app.next();
+  assert.equal(app.elements.studentRole.textContent, 'Not specified');
+  assert.equal(app.elements.studentSkills.textContent, 'Java, Spring Boot');
+  assert.match(app.requests[0].body.prompt, /"skills":\["Java","Spring Boot"\]/);
 });

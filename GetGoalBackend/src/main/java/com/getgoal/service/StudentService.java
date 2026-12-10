@@ -15,8 +15,8 @@ public class StudentService {
     }
 
     public void saveStudent(Student student) {
-        if (student == null || blank(student.getName()) || student.getAge() == null || student.getAge() < 1
-                || blank(student.getMobile()) || blank(student.getEmail()) || blank(student.getTech())
+        if (student == null || blank(student.getName()) || blank(student.getEmail())
+                || (blank(student.getRole()) && blank(student.getTech()))
                 || blank(student.getLevel()) || student.getPassword() == null || student.getPassword().length() < 8) {
             throw new IllegalArgumentException("Complete all fields and use a password of at least 8 characters.");
         }
@@ -30,6 +30,9 @@ public class StudentService {
         // Never allow a signup request to overwrite an existing document by supplying an ID.
         student.setId(null);
         student.setName(student.getName().trim());
+        if (!blank(student.getRole())) student.setRole(student.getRole().trim());
+        if (student.getSkills() != null) student.setSkills(student.getSkills().stream()
+                .filter(value -> !blank(value)).map(String::trim).distinct().toList());
         student.setEmail(email);
         student.setPassword(PasswordHasher.hash(student.getPassword()));
         studentRepo.save(student);

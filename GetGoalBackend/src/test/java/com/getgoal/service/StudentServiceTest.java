@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.getgoal.model.Student;
 import com.getgoal.repository.StudentRepo;
 import com.getgoal.temp.LoginCredentials;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -15,7 +16,7 @@ class StudentServiceTest {
     private final StudentService service = new StudentService(repo);
 
     private Student student() {
-        return new Student(null, "Ritik", 25, "1234567890", "Ritik@Example.com", "Password123", "Java", "beginner", true);
+        return new Student(null, "Ritik", 25, "1234567890", "Ritik@Example.com", "Password123", "Java", "beginner", true, null, null);
     }
 
     @Test void registrationNormalizesEmailAndHashesPassword() {
@@ -48,5 +49,31 @@ class StudentServiceTest {
         student.setPassword("short");
         assertThrows(IllegalArgumentException.class, () -> service.saveStudent(student));
         verify(repo, never()).save(any());
+    }
+
+    @Test void acceptsNonTechnicalRoleWithoutAgeOrMobileAndNormalizesSkills() {
+        Student student = new Student();
+        student.setName("  Ritik  ");
+        student.setEmail("hr@example.com");
+        student.setPassword("Password123");
+        student.setRole("  HR Manager  ");
+        student.setSkills(List.of(" Recruitment ", "", "Conflict resolution"));
+        student.setLevel("intermediate");
+        service.saveStudent(student);
+        assertEquals("HR Manager", student.getRole());
+        assertEquals(List.of("Recruitment", "Conflict resolution"), student.getSkills());
+        assertNull(student.getAge());
+        assertNull(student.getMobile());
+        verify(repo).save(student);
+    }
+
+    @Test void skillsAreOptionalButRoleIsRequiredForNewProfiles() {
+        Student student = student();
+        student.setTech(null);
+        student.setRole("Sales Manager");
+        service.saveStudent(student);
+        assertNull(student.getSkills());
+        student.setRole(null);
+        assertThrows(IllegalArgumentException.class, () -> service.saveStudent(student));
     }
 }

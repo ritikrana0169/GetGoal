@@ -6,16 +6,15 @@ form.addEventListener('submit', async (event) => {
   errorMessage.textContent = '';
   const data = {
     name: document.getElementById('name').value.trim(),
-    age: Number(document.getElementById('age').value),
-    mobile: document.getElementById('mobile').value.trim(),
     email: document.getElementById('email').value.trim(),
-    tech: document.getElementById('techstack').value.trim(),
+    role: document.getElementById('role').value.trim(),
+    skills: document.getElementById('skills').value.split(',').map(skill => skill.trim()).filter(Boolean),
     level: document.getElementById('skillLevel').value,
     password: document.getElementById('password').value,
     status: true
   };
-  if (!data.name || !data.mobile || !data.tech) {
-    errorMessage.textContent = 'Please complete all fields.';
+  if (!data.name || !data.email || !data.role || !data.level) {
+    errorMessage.textContent = 'Please complete the required fields.';
     return;
   }
   button.disabled = true;

@@ -2,6 +2,7 @@ package com.getgoal.controller;
 
 import java.util.Map;
 import java.util.List;
+import java.util.Arrays;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -47,8 +48,13 @@ public class StudentController {
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(student.getEmail(), null, List.of()));
         SecurityContextHolder.setContext(context);
         new HttpSessionSecurityContextRepository().saveContext(context, request, response);
-        return ResponseEntity.ok(new StudentProfile(student.getName(), student.getTech(), student.getLevel()));
+        List<String> skills = student.getSkills();
+        if (skills == null && student.getTech() != null) {
+            skills = Arrays.stream(student.getTech().split(",")).map(String::trim).filter(value -> !value.isEmpty()).toList();
+        }
+        return ResponseEntity.ok(new StudentProfile(student.getName(), student.getTech(), student.getLevel(),
+                student.getRole(), skills == null ? List.of() : skills));
     }
 
-    public record StudentProfile(String name, String tech, String level) {}
+    public record StudentProfile(String name, String tech, String level, String role, List<String> skills) {}
 }

@@ -26,8 +26,8 @@ form.addEventListener('submit', async (event) => {
       return;
     }
     const student = await response.json();
-    localStorage.setItem('formData', JSON.stringify({ name: student.name, techStack: student.tech, skillLevel: student.level, email: document.getElementById('username').value.trim().toLowerCase() }));
-    try { sessionStorage.removeItem('interviewAnswerHistory'); } catch (_) { /* Storage is optional. */ }
+    localStorage.setItem('formData', JSON.stringify({ name: student.name, role: student.role || '', skills: Array.isArray(student.skills) ? student.skills : (student.tech || '').split(',').map(skill => skill.trim()).filter(Boolean), techStack: student.tech, skillLevel: student.level, email: document.getElementById('username').value.trim().toLowerCase() }));
+    try { sessionStorage.removeItem('interviewAnswerHistory'); sessionStorage.removeItem('interviewPreferences'); } catch (_) { /* Storage is optional. */ }
     window.location.href = '../AiInteraction/interviewPannel.html';
   } catch (error) {
     errorMessage.textContent = 'Could not connect. Please check that the server is running.';

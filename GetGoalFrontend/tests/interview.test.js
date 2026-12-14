@@ -10,6 +10,7 @@ function createApp(session, responses, persistent = {}, student = { name: 'Test'
   for (const id of ['question', 'question-label', 'result', 'status', 'nextQuestionBtn', 'answerButton', 'feedBack', 'overallFeedback', 'overallFeedbackPanel', 'overallFeedbackResult', 'voiceSelect', 'previewVoice', 'voiceHint', 'languageSelect', 'interviewLevel', 'studentName', 'studentRole', 'studentSkills']) {
     elements[id] = { textContent: '', value: '', disabled: false, children: [], handlers: {}, addEventListener(event, handler) { this.handlers[event] = handler; }, replaceChildren() { this.children = []; }, appendChild(option) { this.children.push(option); } };
   }
+  elements.nextQuestionBtn.textContent = 'Start →';
   const requests = [];
   let recognizer;
   class FakeSpeechRecognition {
@@ -201,7 +202,7 @@ test('selects an enhanced voice and remembers a different voice for previews', a
   app.elements.previewVoice.handlers.click();
   assert.equal(persistent.interviewVoice, 'standard');
   assert.equal(played[0].voice.voiceURI, 'standard');
-  assert.equal(played[0].rate, 0.95);
+  assert.equal(played[0].rate, 0.98);
   await app.next();
   assert.equal(played[1].voice.voiceURI, 'standard');
   const reopened = createApp({}, [], persistent, undefined, { speechSynthesis: speech, SpeechSynthesisUtterance: Utterance });
@@ -294,4 +295,34 @@ test('legacy tech stack becomes skills without inventing a role', async () => {
   assert.equal(app.elements.studentRole.textContent, 'Not specified');
   assert.equal(app.elements.studentSkills.textContent, 'Java, Spring Boot');
   assert.match(app.requests[0].body.prompt, /"skills":\["Java","Spring Boot"\]/);
+});
+
+test('speaks questions without Markdown markers while preserving the displayed text', async () => {
+  const played = [];
+  const voice = { name: 'Natural India', voiceURI: 'natural', lang: 'en-IN' };
+  const speech = { getVoices: () => [voice], cancel() {}, speak: utterance => played.push(utterance), addEventListener() {} };
+  function Utterance(text) { this.text = text; }
+  const original = 'What is the difference between `==` and `.equals()` in C++ and C#?';
+  const app = createApp({}, [original], {}, undefined, { speechSynthesis: speech, SpeechSynthesisUtterance: Utterance });
+  await app.next();
+  assert.equal(app.elements.question.textContent, original);
+  assert.equal(played[0].text, 'What is the difference between == and .equals() in C++ and C#?');
+});
+
+test('starts with Start and changes to Next question only after a question succeeds', async () => {
+  const app = createApp({}, []);
+  assert.equal(app.elements.nextQuestionBtn.textContent, 'Start →');
+  await app.next();
+  assert.equal(app.elements.nextQuestionBtn.textContent, 'Start →');
+  const successful = createApp({}, ['What is Java?']);
+  await successful.next();
+  assert.equal(successful.elements.nextQuestionBtn.textContent, 'Next question →');
+});
+
+test('does not select novelty voices over a standard voice by default', () => {
+  const voices = [{ name: 'Bad News', voiceURI: 'bad', lang: 'en-IN' }, { name: 'Standard', voiceURI: 'standard', lang: 'en-US' }];
+  const speech = { getVoices: () => voices, cancel() {}, speak() {}, addEventListener() {} };
+  function Utterance(text) { this.text = text; }
+  const app = createApp({}, [], {}, undefined, { speechSynthesis: speech, SpeechSynthesisUtterance: Utterance });
+  assert.equal(app.elements.voiceSelect.value, 'standard');
 });

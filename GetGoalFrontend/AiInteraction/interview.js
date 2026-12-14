@@ -136,7 +136,8 @@ try { savedVoice = localStorage.getItem(VOICE_KEY); } catch (_) { /* Voice choic
 function voiceScore(voice) {
   const label = `${voice.name} ${voice.voiceURI}`.toLowerCase();
   return (/natural|neural|enhanced|premium/.test(label) ? 100 : 0)
-    + (/google/.test(label) ? 20 : 0) + (/^en[-_]in$/i.test(voice.lang) ? 10 : 0);
+    + (/google/.test(label) ? 20 : 0) + (/^en[-_]in$/i.test(voice.lang) ? 10 : 0)
+    - (/bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|trinoids|whisper|wobble|zarvox/.test(label) ? 100 : 0);
 }
 function updateVoices() {
   const voices = speech && typeof speech.getVoices === 'function' ? speech.getVoices() : [];
@@ -161,15 +162,26 @@ function updateVoices() {
   voiceSelect.disabled = !available.length;
   voiceHint.textContent = available.length ? 'Choose a voice available on your device.' : coachLanguage === 'hi' ? 'No Hindi voice found on this device. Hindi text will still be shown.' : 'Using your browser’s default voice.';
 }
+function speechText(text) {
+  return text
+    .replace(/```[\w-]*[ \t]*(?:\r?\n|$)/g, '')
+    .replace(/`+/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/^\s{0,3}(?:#{1,6}\s+|[-*+]\s+)/gm, '')
+    .trim();
+}
 function speak(text) {
   if (!speech || !('SpeechSynthesisUtterance' in window)) return;
   speech.cancel();
-  const utterance = new window.SpeechSynthesisUtterance(text);
+  const spokenText = speechText(text);
+  if (!spokenText) return;
+  const utterance = new window.SpeechSynthesisUtterance(spokenText);
   const voices = typeof speech.getVoices === 'function' ? speech.getVoices() : [];
   const voice = voices.find(item => item.voiceURI === voiceSelect.value);
   utterance.lang = coachLanguage === 'hi' ? 'hi-IN' : 'en-IN';
   if (voice && voice.lang.toLowerCase().startsWith(coachLanguage)) { utterance.voice = voice; utterance.lang = voice.lang; }
-  utterance.rate = 0.95;
+  utterance.rate = 0.98;
   speech.speak(utterance);
 }
 voiceSelect.addEventListener('change', () => {
@@ -255,6 +267,7 @@ nextButton.addEventListener('click', async () => {
     }
     rememberQuestion(newQuestion);
     currentQuestion = newQuestion;
+    nextButton.textContent = 'Next question →';
     answer = ''; result.textContent = ''; questionLabel.textContent = 'Question'; question.textContent = currentQuestion;
     status.textContent = 'Select “Start answer” when you are ready to speak.';
     speak(currentQuestion);

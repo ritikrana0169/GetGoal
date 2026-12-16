@@ -1,29 +1,36 @@
-# Interview Prime
+# Interview Prime (GetGoal)
 
-A technical interview practice app with a Spring Boot backend and a static HTML frontend.
+Interview Prime is an AI-assisted technical interview practice app. Students choose a role, skills, and experience level, answer questions using browser speech input, and get feedback on their answers. A Java backend serves the frontend, stores student profiles in MongoDB, and uses Gemini for interview questions and feedback.
+
+**Live app:** https://interview-prime.onrender.com/ — sign up or log in to try an interview. The free Render service may take a short time to wake up.
+
+## Features
+
+- Role-based interview questions tailored to skills and experience level
+- Spoken questions and voice answers through browser speech APIs
+- AI feedback for each answer
+- Student registration and login
+- Password hashing, CSRF protection, and basic request rate limits
+
+## Tech stack
+
+| Layer | Tools |
+| --- | --- |
+| Backend | Java, Spring Boot, Spring Security, Maven |
+| Database | MongoDB Atlas, Spring Data MongoDB |
+| AI | Gemini API |
+| Frontend | HTML, CSS, JavaScript, Web Speech API |
+| Deployment | Docker, Render |
 
 ## Run locally
 
-1. Use Java 17 or 21 and Maven. Allow your current IP in MongoDB Atlas and ensure your database user can access `interviewprime`.
-2. Copy `GetGoalBackend/.env.example` to `GetGoalBackend/.env` and fill in your Gemini API key and Atlas URI. `.env` is ignored by Git. Encode reserved characters in URI credentials as described in [MongoDB's connection guide](https://www.mongodb.com/docs/atlas/driver-connection/).
-3. Start the backend and frontend together:
+1. Install Java 17 or 21 and Maven. Allow your IP address in MongoDB Atlas.
+2. Copy GetGoalBackend/.env.example to GetGoalBackend/.env. Set GEMINI_API_KEY and MONGODB_URI there. Never commit this file.
+3. From GetGoalBackend, run: mvn spring-boot:run
+4. Open http://localhost:8080. The Spring Boot app serves the frontend and API on the same origin.
 
-   ```sh
-   cd GetGoalBackend
-   mvn spring-boot:run
-   ```
+## Deploy
 
-4. Open http://localhost:8080. Requests use the same origin. For frontend development only, port 8765 remains supported if opened using the same localhost hostname as the backend. Existing shell environment variables take precedence over `.env`.
+The repository includes Dockerfile and render.yaml for a single Render web service. Set GEMINI_API_KEY and MONGODB_URI in Render environment variables, and allow Render outbound IPs in MongoDB Atlas. The free service can sleep after inactivity and may clear active sessions when it restarts.
 
-## Deploy to Render
-
-1. Push this repository to GitHub **without** the local `.env` file. `render.yaml` describes a single Docker web service that serves both the Java app and frontend.
-2. In Render, create a Blueprint from the repository and choose the desired branch. Enter `GEMINI_API_KEY` and `MONGODB_URI` as Render environment variables when prompted. Never put their values in Git or `render.yaml`.
-3. Add the Render service's outbound IP ranges to the MongoDB Atlas project's IP access list; see [Render outbound IPs](https://render.com/docs/outbound-ip-addresses). The database remains `interviewprime`.
-4. Wait for the build and verify signup, login, and an interview question on the Render HTTPS URL.
-
-The free web service is suitable for a demo: it sleeps after inactivity and may restart, which clears active login sessions and in-memory rate limits. Render's free tier is not recommended for production; see [free service limits](https://render.com/docs/free). For public production use, add durable shared rate limiting, email verification, account recovery, monitoring, and appropriate privacy and data-retention controls. The built-in per-instance request limits provide only basic abuse protection.
-
-The default model is `gemini-3.5-flash-lite`, which Google lists on its free tier. Free-tier availability and quotas depend on the Google project; paid-tier billing follows the project's billing configuration. To use another model, set `GEMINI_MODEL` before starting the backend. See [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits).
-
-The app uses your browser's speech recognition and speech synthesis for voice. Gemini receives the interview prompts and answer transcripts; Google's free-tier terms allow it to use content to improve its products. Avoid sensitive personal information during testing.
+Browser speech support varies by browser. Interview prompts and answer transcripts are sent to Gemini, so avoid entering sensitive personal information in the demo.
